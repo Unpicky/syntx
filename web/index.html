@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>CyberMentor QLoRA Demo</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+          sans-serif;
+        background: #0f172a;
+        color: #e2e8f0;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2rem 1rem;
+        background: radial-gradient(circle at top, #1e293b, #0f172a 60%);
+      }
+
+      .card {
+        width: min(900px, 100%);
+        background: #0b1120;
+        border: 1px solid rgba(226, 232, 240, 0.1);
+        border-radius: 16px;
+        padding: 2rem;
+        box-shadow: 0 20px 60px rgba(15, 23, 42, 0.6);
+      }
+
+      h1 {
+        margin: 0 0 1rem;
+        font-size: 1.8rem;
+        color: #f8fafc;
+      }
+
+      p {
+        margin: 0 0 1.5rem;
+        color: #94a3b8;
+      }
+
+      label {
+        display: block;
+        margin-top: 1rem;
+        margin-bottom: 0.35rem;
+        font-weight: 600;
+        color: #cbd5f5;
+      }
+
+      textarea {
+        width: 100%;
+        min-height: 140px;
+        resize: vertical;
+        border-radius: 10px;
+        border: 1px solid rgba(148, 163, 184, 0.4);
+        padding: 1rem;
+        font-size: 1rem;
+        color: inherit;
+        background: rgba(15, 23, 42, 0.6);
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 1rem;
+      }
+
+      .number-input {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      input[type="number"] {
+        width: 100%;
+        padding: 0.6rem;
+        border-radius: 8px;
+        border: 1px solid rgba(148, 163, 184, 0.4);
+        background: rgba(15, 23, 42, 0.6);
+        color: inherit;
+      }
+
+      .checkbox {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-top: 0.5rem;
+        color: #94a3b8;
+      }
+
+      button {
+        margin-top: 1.5rem;
+        width: 100%;
+        padding: 0.9rem 1rem;
+        border-radius: 10px;
+        border: none;
+        font-size: 1.05rem;
+        font-weight: 600;
+        background: linear-gradient(135deg, #2563eb, #10b981);
+        color: #f8fafc;
+        cursor: pointer;
+        transition: opacity 0.2s ease, transform 0.2s ease;
+      }
+
+      button:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+
+      button:not(:disabled):hover {
+        transform: translateY(-1px);
+      }
+
+      .response {
+        margin-top: 2rem;
+        padding: 1.5rem;
+        border-radius: 12px;
+        background: rgba(148, 163, 184, 0.08);
+        white-space: pre-wrap;
+        line-height: 1.6;
+      }
+
+      .status {
+        margin-top: 1rem;
+        min-height: 1.5rem;
+        font-size: 0.95rem;
+        color: #f87171;
+      }
+
+      @media (max-width: 640px) {
+        .card {
+          padding: 1.5rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>CyberMentor QLoRA</h1>
+      <p>Введите инструкцию или вопрос — сервер вызовет вашу fine-tuned модель.</p>
+
+      <form id="chat-form">
+        <label for="prompt">Запрос</label>
+        <textarea
+          id="prompt"
+          placeholder="Например: помоги составить план обучения статистике."
+        ></textarea>
+
+        <div class="grid">
+          <div class="number-input">
+            <label for="max-tokens">Макс. токенов</label>
+            <input id="max-tokens" type="number" min="32" max="1024" value="256" />
+          </div>
+          <div class="number-input">
+            <label for="temperature">Температура</label>
+            <input
+              id="temperature"
+              type="number"
+              min="0"
+              max="2"
+              step="0.1"
+              value="0.7"
+            />
+          </div>
+          <div class="number-input">
+            <label for="top-p">Top-p</label>
+            <input id="top-p" type="number" min="0" max="1" step="0.05" value="0.9" />
+          </div>
+        </div>
+
+        <label class="checkbox">
+          <input id="do-sample" type="checkbox" checked />
+          Включить сэмплинг (уберите галочку для детерминированного ответа)
+        </label>
+
+        <button type="submit">Получить ответ</button>
+        <div class="status" id="status"></div>
+      </form>
+
+      <div class="response" id="response">Ответ появится здесь.</div>
+    </div>
+
+    <script>
+      const form = document.getElementById("chat-form");
+      const responseBox = document.getElementById("response");
+      const statusBox = document.getElementById("status");
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        statusBox.style.color = "#fbbf24";
+        statusBox.textContent = "Отправляем запрос...";
+
+        const prompt = document.getElementById("prompt").value.trim();
+        const maxTokens = parseInt(document.getElementById("max-tokens").value, 10);
+        const temperature = parseFloat(document.getElementById("temperature").value);
+        const topP = parseFloat(document.getElementById("top-p").value);
+        const doSample = document.getElementById("do-sample").checked;
+
+        if (!prompt) {
+          statusBox.style.color = "#f87171";
+          statusBox.textContent = "Введите запрос.";
+          return;
+        }
+
+        form.querySelector("button").disabled = true;
+        try {
+          const res = await fetch("/api/generate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              prompt,
+              max_new_tokens: maxTokens,
+              temperature,
+              top_p: topP,
+              do_sample: doSample,
+            }),
+          });
+
+          if (!res.ok) {
+            const data = await res.json().catch(() => ({}));
+            throw new Error(data.detail || res.statusText);
+          }
+
+          const data = await res.json();
+          responseBox.textContent = data.response || "(Пустой ответ)";
+          statusBox.style.color = "#34d399";
+          statusBox.textContent = "Готово";
+        } catch (error) {
+          console.error(error);
+          statusBox.style.color = "#f87171";
+          statusBox.textContent = `Ошибка: ${error.message}`;
+        } finally {
+          form.querySelector("button").disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>

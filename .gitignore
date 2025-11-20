@@ -1,0 +1,27 @@
+# Python / venv
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+
+# Large model artifacts
+models/
+merged-model/
+merged-models/
+qlora-smoke/
+
+# IDE / tooling
+.idea/
+.DS_Store
+
+# Checkpoint and weight files
+*.safetensors
+*.bin
+*.pt
+*.ckpt
+
+# Local data / misc
+ProjektInfo.txt
+=4.25.0
